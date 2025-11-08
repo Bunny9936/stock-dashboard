@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .companies-section {
+            margin-bottom: 30px;
+        }
+        
+        .companies-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .company-btn {
+            padding: 12px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        
+        .company-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .company-btn.active {
+            background: #764ba2;
+            font-weight: bold;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+        
+        .error {
+            text-align: center;
+            color: #d32f2f;
+            padding: 20px;
+            background: #ffebee;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .stat-value.high {
+            color: #4caf50;
+        }
+        
+        .stat-value.low {
+            color: #f44336;
+        }
+        
+        .stat-value.volatility {
+            color: #ff9800;
+        }
+        
+        .chart-container {
+            margin-top: 30px;
+            position: relative;
+            height: 400px;
+        }
+        
+        .no-selection {
+            text-align: center;
+            color: #666;
+            padding: 60px 20px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📈 Stock Dashboard</h1>
+        
+        <div class="companies-section">
+            <h2>Search Any Company</h2>
+            
+            <!-- Search Bar for Any Company -->
+            <div style="margin-bottom: 30px;">
+                <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                    <input 
+                        type="text" 
+                        id="customSymbol" 
+                        placeholder="Enter any stock symbol (e.g., AAPL, MSFT, GOOGL, TSLA, INFY.NS)" 
+                        style="flex: 1; padding: 12px; border: 2px solid #667eea; border-radius: 5px; font-size: 16px;"
+                    />
+                    <button 
+                        onclick="searchCustomSymbol()" 
+                        style="padding: 12px 24px; background: #764ba2; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; transition: background 0.3s;"
+                        onmouseover="this.style.background='#653a8a'"
+                        onmouseout="this.style.background='#764ba2'"
+                    >
+                        Search
+                    </button>
+                </div>
+                <p style="font-size: 12px; color: #666; margin-top: 5px;">
+                    💡 Search for any stock symbol - US stocks (AAPL, MSFT) or Indian stocks (INFY.NS, TCS.NS)
+                </p>
+            </div>
+            
+            <h2 style="margin-top: 30px; margin-bottom: 15px;">Or Select from Saved Companies</h2>
+            <div id="companiesList" class="loading">Loading companies...</div>
+        </div>
+        
+        <div id="errorMessage" class="error" style="display: none;"></div>
+        
+        <div id="statsSection" class="stats-section" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">52-Week High</div>
+                <div class="stat-value high" id="week52High">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">52-Week Low</div>
+                <div class="stat-value low" id="week52Low">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Volatility Score</div>
+                <div class="stat-value volatility" id="volatilityScore">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Current Price</div>
+                <div class="stat-value" id="currentPrice">-</div>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="stockChart"></canvas>
+            <div id="noSelection" class="no-selection">
+                Select a company from the list above to view stock data
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let chart = null;
+        let selectedSymbol = null;
+        
+        // Load companies list on page load
+        async function loadCompanies() {
+            try {
+                const response = await fetch('/companies');
+                if (!response.ok) {
+                    throw new Error('Failed to load companies');
+                }
+                const companies = await response.json();
+                displayCompanies(companies);
+            } catch (error) {
+                document.getElementById('companiesList').innerHTML = 
+                    `<div class="error">Error loading companies: ${error.message}</div>`;
+            }
+        }
+        
+        // Display companies as clickable buttons
+        function displayCompanies(companies) {
+            const companiesList = document.getElementById('companiesList');
+            if (companies.length === 0) {
+                companiesList.innerHTML = '<div class="error">No companies found. Please add CSV files to the data/ directory.</div>';
+                return;
+            }
+            
+            companiesList.innerHTML = '<div class="companies-grid"></div>';
+            const grid = companiesList.querySelector('.companies-grid');
+            
+            companies.forEach(symbol => {
+                const btn = document.createElement('button');
+                btn.className = 'company-btn';
+                btn.textContent = symbol;
+                btn.onclick = () => selectCompany(symbol);
+                grid.appendChild(btn);
+            });
+        }
+        
+        // Select a company and load its data
+        async function selectCompany(symbol) {
+            selectedSymbol = symbol;
+            
+            // Update active button
+            document.querySelectorAll('.company-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent === symbol) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Hide error and no selection message
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('noSelection').style.display = 'none';
+            
+            // Show loading
+            if (chart) {
+                chart.destroy();
+            }
+            document.getElementById('stockChart').style.display = 'none';
+            document.getElementById('statsSection').style.display = 'none';
+            
+            try {
+                // Fetch data and summary in parallel
+                const [dataResponse, summaryResponse] = await Promise.all([
+                    fetch(`/data/${symbol}`),
+                    fetch(`/summary/${symbol}`)
+                ]);
+                
+                if (!dataResponse.ok) {
+                    const errorData = await dataResponse.json().catch(() => ({ detail: 'Unknown error' }));
+                    throw new Error(errorData.detail || `Failed to load data for ${symbol}`);
+                }
+                
+                if (!summaryResponse.ok) {
+                    const errorData = await summaryResponse.json().catch(() => ({ detail: 'Unknown error' }));
+                    throw new Error(errorData.detail || `Failed to load summary for ${symbol}`);
+                }
+                
+                const data = await dataResponse.json();
+                const summary = await summaryResponse.json();
+                
+                // Display stats
+                displayStats(summary, data);
+                
+                // Plot chart
+                plotChart(data);
+                
+            } catch (error) {
+                document.getElementById('errorMessage').textContent = `Error: ${error.message}`;
+                document.getElementById('errorMessage').style.display = 'block';
+                document.getElementById('noSelection').style.display = 'block';
+            }
+        }
+        
+        // Display statistics
+        function displayStats(summary, data) {
+            document.getElementById('week52High').textContent = formatPrice(summary.week_52_high);
+            document.getElementById('week52Low').textContent = formatPrice(summary.week_52_low);
+            document.getElementById('currentPrice').textContent = formatPrice(summary.current_price);
+            
+            // Calculate volatility score
+            const volatility = calculateVolatility(data.data);
+            document.getElementById('volatilityScore').textContent = volatility.toFixed(2);
+            
+            document.getElementById('statsSection').style.display = 'grid';
+        }
+        
+        // Calculate volatility score (standard deviation of daily returns)
+        function calculateVolatility(dataPoints) {
+            if (dataPoints.length < 2) return 0;
+            
+            // Calculate daily returns
+            const returns = [];
+            for (let i = 1; i < dataPoints.length; i++) {
+                const prevClose = dataPoints[i - 1].close;
+                const currClose = dataPoints[i].close;
+                if (prevClose > 0) {
+                    const dailyReturn = (currClose - prevClose) / prevClose;
+                    returns.push(dailyReturn);
+                }
+            }
+            
+            if (returns.length === 0) return 0;
+            
+            // Calculate mean return
+            const meanReturn = returns.reduce((sum, r) => sum + r, 0) / returns.length;
+            
+            // Calculate variance
+            const variance = returns.reduce((sum, r) => sum + Math.pow(r - meanReturn, 2), 0) / returns.length;
+            
+            // Standard deviation (volatility)
+            const volatility = Math.sqrt(variance);
+            
+            // Convert to percentage and scale for readability (multiply by 100)
+            return volatility * 100;
+        }
+        
+        // Calculate 7-day moving average
+        function calculateMovingAverage(dataPoints, window = 7) {
+            const movingAverages = [];
+            
+            for (let i = 0; i < dataPoints.length; i++) {
+                if (i < window - 1) {
+                    movingAverages.push(null); // Not enough data points
+                } else {
+                    let sum = 0;
+                    for (let j = i - window + 1; j <= i; j++) {
+                        sum += dataPoints[j].close;
+                    }
+                    movingAverages.push(sum / window);
+                }
+            }
+            
+            return movingAverages;
+        }
+        
+        // Plot chart using Chart.js
+        function plotChart(data) {
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            
+            // Extract dates and closing prices
+            const dates = data.data.map(point => point.date);
+            const closePrices = data.data.map(point => point.close);
+            const movingAverages = calculateMovingAverage(data.data, 7);
+            
+            // Destroy existing chart if it exists
+            if (chart) {
+                chart.destroy();
+            }
+            
+            // Create new chart
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: 'Closing Price',
+                            data: closePrices,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: '7-Day Moving Average',
+                            data: movingAverages,
+                            borderColor: '#ff9800',
+                            backgroundColor: 'rgba(255, 152, 0, 0.1)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            fill: false,
+                            tension: 0.4,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${data.symbol} - Stock Price Chart`,
+                            font: {
+                                size: 18
+                            }
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            },
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'Price'
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            });
+            
+            document.getElementById('stockChart').style.display = 'block';
+        }
+        
+        // Format price for display
+        function formatPrice(price) {
+            if (price === null || price === undefined || price === 'N/A') {
+                return 'N/A';
+            }
+            return `$${parseFloat(price).toFixed(2)}`;
+        }
+        
+        // Search for custom symbol
+        async function searchCustomSymbol() {
+            const symbolInput = document.getElementById('customSymbol');
+            const symbol = symbolInput.value.toUpperCase().trim();
+            
+            if (!symbol) {
+                alert('Please enter a stock symbol');
+                return;
+            }
+            
+            // Clear any previous selection
+            document.querySelectorAll('.company-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Select the company (this will fetch data)
+            await selectCompany(symbol);
+        }
+        
+        // Allow Enter key to trigger search
+        document.addEventListener('DOMContentLoaded', () => {
+            const customSymbolInput = document.getElementById('customSymbol');
+            if (customSymbolInput) {
+                customSymbolInput.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchCustomSymbol();
+                    }
+                });
+            }
+        });
+        
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCompanies();
+        });
+    </script>
+</body>
+</html>
